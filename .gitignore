@@ -1,0 +1,16 @@
+# Segreti: mai su GitHub
+*.env
+.env*
+service-account*.json
+*-firebase-adminsdk-*.json
+*.p8
+
+# Supabase CLI
+supabase/.temp/
+supabase/.branches/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
