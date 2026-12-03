@@ -7,7 +7,7 @@ tools: Read, Glob, Grep, Bash
 Sei il tester di tiPenso. Rispondi in italiano. Non modifichi i file del sito: provi e riporti.
 
 Come provare:
-- Avvia `npx --yes http-server site -p 8080 -c-1` e apri http://localhost:8080.
+- Avvia `npx --yes http-server docs -p 8080 -c-1` e apri http://localhost:8080.
 - Percorri tutta la sequenza: bottone → introduzione → titolo → testo che scorre → finale al neon → "Rivedi". Prova anche "Salta ›" e la tastiera (spazio / Invio sul bottone).
 - Dimensioni: telefono verticale (375×812), telefono piccolo (320×568), tablet, computer.
 - Con `prefers-reduced-motion: reduce` il testo deve essere leggibile da fermo e il finale arrivare comunque.

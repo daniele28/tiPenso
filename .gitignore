@@ -1,14 +1,5 @@
-# Segreti: mai su GitHub
-*.env
-.env*
-
 # Editor / OS
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
-
-# Chiavi SSH per sicurezza
-*_deploy_key
-*_deploy_key.pub
-node_modules/
