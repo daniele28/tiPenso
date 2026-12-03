@@ -148,9 +148,21 @@ function drawHearts(t) {
   hctx.globalCompositeOperation = "source-over";
 }
 
+// Il testo sparisce nella sfumatura in alto molto prima che l'animazione CSS finisca:
+// appena l'ultima riga è quasi svanita, parte subito il finale. La soglia (17% dell'altezza)
+// è stata misurata a 375x812: lì l'ultima riga è appena percepibile e sparisce del tutto
+// durante la dissolvenza di 1,2 s tra le scene (circa 25-26 s dopo l'inizio dello scorrimento).
+const crawlScene = $("crawl");
+const crawlText = $("crawl-text");
+function checkCrawlEnd() {
+  if (reducedMotion || !crawlScene.classList.contains("play") || !crawlScene.classList.contains("visible")) return;
+  if (crawlText.getBoundingClientRect().bottom < innerHeight * 0.17) finale();
+}
+
 function frame(t) {
   drawStars(t);
   drawHearts(t);
+  checkCrawlEnd();
   lastT = t;
   requestAnimationFrame(frame);
 }
@@ -167,6 +179,193 @@ requestAnimationFrame(frame);
 // Lunghezza del contorno del cuore SVG, per l'effetto "si disegna da solo".
 const heartSvgPath = $("heart-path");
 heartSvgPath.style.setProperty("--len", Math.ceil(heartSvgPath.getTotalLength()));
+
+// ---------------------------------------------------------------------------
+// Battito del cuore: generato al momento con la Web Audio API (nessun file).
+// Ogni battito è un "lub-dub": due colpi bassi con la frequenza che scende.
+// Le casse del telefono non riproducono bene i 50-60 Hz, quindi al colpo si
+// aggiunge un'armonica più alta e una leggera saturazione: l'orecchio
+// "ricostruisce" il basso anche dall'altoparlante piccolo.
+// Se la Web Audio API non c'è, tutte queste funzioni non fanno nulla.
+// ---------------------------------------------------------------------------
+
+const AC = window.AudioContext || window.webkitAudioContext;
+const BEAT = 60 / 70; // secondi per battito, uguale a --beat in style.css
+let actx = null;
+let bus = null; // ingresso comune di tutti i battiti
+let noise = null;
+const beatLoops = new Set();
+
+function audioSetup() {
+  if (!AC) return false;
+  if (actx) return true;
+  try {
+    // iOS 17+: suona anche con l'interruttore del silenzioso attivo
+    if (navigator.audioSession) navigator.audioSession.type = "playback";
+  } catch (e) { /* non supportato: pazienza */ }
+  try {
+    actx = new AC();
+  } catch (e) {
+    actx = null;
+    return false;
+  }
+  // battiti -> saturazione morbida -> passa-basso -> compressore -> uscita
+  bus = actx.createGain();
+  bus.gain.value = 0.8; // lub e dub sommati restano dentro la curva di saturazione
+  const shaper = actx.createWaveShaper();
+  const curve = new Float32Array(1024);
+  for (let i = 0; i < curve.length; i++) {
+    const x = (i / (curve.length - 1)) * 2 - 1;
+    curve[i] = Math.tanh(2.2 * x) / Math.tanh(2.2);
+  }
+  shaper.curve = curve;
+  const soft = actx.createBiquadFilter();
+  soft.type = "lowpass";
+  soft.frequency.value = 900;
+  const comp = actx.createDynamicsCompressor();
+  comp.threshold.value = -18;
+  comp.ratio.value = 4;
+  comp.attack.value = 0.003;
+  comp.release.value = 0.25;
+  const out = actx.createGain();
+  out.gain.value = 0.9;
+  bus.connect(shaper).connect(soft).connect(comp).connect(out).connect(actx.destination);
+
+  // mezzo secondo di rumore bianco, riusato per il "tonfo" di ogni colpo
+  noise = actx.createBuffer(1, Math.round(actx.sampleRate * 0.5), actx.sampleRate);
+  const d = noise.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return true;
+}
+
+// Da chiamare dentro il gesto (click): crea o riprende l'audio e, per iOS,
+// suona subito un buffer silenzioso che "sblocca" l'uscita.
+function audioUnlock() {
+  if (!audioSetup()) return;
+  try {
+    const silent = actx.createBufferSource();
+    silent.buffer = actx.createBuffer(1, 1, 22050);
+    silent.connect(actx.destination);
+    silent.start(0);
+    if (actx.state !== "running") actx.resume().catch(() => {});
+  } catch (e) { /* senza audio il sito va avanti lo stesso */ }
+}
+
+// Un singolo colpo: tonfo basso che scende di frequenza, attacco rapido, coda breve.
+function thump(dest, t, strength, pitch) {
+  const end = t + 0.3;
+
+  const body = actx.createOscillator();
+  body.type = "sine";
+  body.frequency.setValueAtTime(68 * pitch, t);
+  body.frequency.exponentialRampToValueAtTime(42 * pitch, t + 0.14);
+  const bodyGain = actx.createGain();
+  bodyGain.gain.setValueAtTime(0.0001, t);
+  bodyGain.gain.exponentialRampToValueAtTime(strength, t + 0.012);
+  bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+  body.connect(bodyGain).connect(dest);
+
+  // armonica per le casse piccole
+  const over = actx.createOscillator();
+  over.type = "sine";
+  over.frequency.setValueAtTime(150 * pitch, t);
+  over.frequency.exponentialRampToValueAtTime(100 * pitch, t + 0.1);
+  const overGain = actx.createGain();
+  overGain.gain.setValueAtTime(0.0001, t);
+  overGain.gain.exponentialRampToValueAtTime(strength * 0.4, t + 0.008);
+  overGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+  over.connect(overGain).connect(dest);
+
+  // tonfo morbido: rumore filtrato molto basso
+  const n = actx.createBufferSource();
+  n.buffer = noise;
+  const lp = actx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 260 * pitch;
+  lp.Q.value = 0.8;
+  const nGain = actx.createGain();
+  nGain.gain.setValueAtTime(0.0001, t);
+  nGain.gain.exponentialRampToValueAtTime(strength * 0.5, t + 0.005);
+  nGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+  n.connect(lp).connect(nGain).connect(dest);
+
+  body.start(t);
+  over.start(t);
+  n.start(t, Math.random() * 0.3);
+  body.stop(end);
+  over.stop(end);
+  n.stop(end);
+}
+
+// Avvia un battito continuo. Opzioni: period (s), volume, delay (s), fadeIn (s), phase
+// (frazione del periodo a cui cade il primo colpo, per allinearlo all'animazione CSS).
+function startBeat({ period = BEAT, volume = 1, delay = 0, fadeIn = 0, phase = 0.1 } = {}) {
+  if (!actx || !bus) return null;
+  const gain = actx.createGain();
+  gain.connect(bus);
+  const t0 = actx.currentTime + delay;
+  if (fadeIn > 0) {
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(volume, t0 + fadeIn);
+  } else {
+    gain.gain.setValueAtTime(volume, t0);
+  }
+  const loop = { gain, period, next: t0 + phase * period, timer: 0, kill: 0 };
+  // piccolo "programmatore": ogni 50 ms prenota i colpi dei prossimi 250 ms
+  const tick = () => {
+    const now = actx.currentTime;
+    if (loop.next < now) loop.next = now + 0.05; // dopo una pausa (scheda nascosta) non recupera i colpi persi
+    while (loop.next < now + 0.25) {
+      thump(gain, loop.next, 1, 1); // "lub"
+      thump(gain, loop.next + 0.3 * period, 0.68, 1.12); // "dub", più debole e un filo più acuto
+      loop.next += period;
+    }
+  };
+  tick();
+  loop.timer = setInterval(tick, 50);
+  beatLoops.add(loop);
+  return loop;
+}
+
+// Sfuma un battito e poi lo ferma del tutto.
+function fadeBeat(loop, seconds) {
+  if (!loop || !beatLoops.has(loop) || loop.kill) return;
+  const now = actx.currentTime;
+  loop.gain.gain.cancelScheduledValues(now);
+  loop.gain.gain.setValueAtTime(Math.max(loop.gain.gain.value, 0.0001), now);
+  loop.gain.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+  loop.kill = setTimeout(() => endBeat(loop), seconds * 1000 + 100);
+}
+
+function endBeat(loop) {
+  clearInterval(loop.timer);
+  clearTimeout(loop.kill);
+  beatLoops.delete(loop);
+  // i colpi già prenotati suonano dentro un guadagno ormai a zero, poi si scollega
+  setTimeout(() => loop.gain.disconnect(), 400);
+}
+
+// Ferma subito tutti i battiti (con una sfumatura brevissima, senza "clic").
+function stopAllBeats(seconds = 0.15) {
+  if (!actx) return;
+  const now = actx.currentTime;
+  for (const loop of [...beatLoops]) {
+    clearInterval(loop.timer);
+    loop.gain.gain.cancelScheduledValues(now);
+    loop.gain.gain.setValueAtTime(Math.max(loop.gain.gain.value, 0.0001), now);
+    loop.gain.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+    endBeat(loop);
+  }
+}
+
+// Scheda nascosta: mette in pausa l'audio; tornando, riprende (se c'è un battito).
+document.addEventListener("visibilitychange", () => {
+  if (!actx) return;
+  if (document.hidden) actx.suspend().catch(() => {});
+  else if (beatLoops.size) actx.resume().catch(() => {});
+});
+
+let introBeat = null;
 
 // ---------------------------------------------------------------------------
 // Sequenza: bottone -> introduzione -> titolo -> testo -> finale
@@ -199,15 +398,33 @@ function resetPlay() {
   void document.body.offsetWidth;
 }
 
+// Riallinea l'animazione "beat" del cuore del bottone all'istante del clic,
+// così il primo colpo del suono cade insieme al primo battito visivo.
+function restartButtonBeat() {
+  for (const el of [$("go"), document.querySelector(".go-heart")]) {
+    el.style.animation = "none";
+    void el.offsetWidth;
+    el.style.animation = "";
+  }
+}
+
 function start() {
+  audioUnlock(); // deve stare dentro il gesto dell'utente (iOS Safari)
   clearTimers();
   resetPlay();
   stopHearts();
+  stopAllBeats();
+  restartButtonBeat();
   const me = ++run;
+
+  // battito pieno subito, sotto introduzione e titolo; primo colpo al 12% del
+  // periodo, come il picco della keyframe "beat" (15%)
+  introBeat = startBeat({ volume: 1, phase: 0.12 });
 
   if (reducedMotion) {
     show("crawl");
     $("crawl").classList.add("play");
+    later(4000, () => fadeBeat(introBeat, 3));
     later(12000, () => me === run && finale());
     return;
   }
@@ -220,15 +437,20 @@ function start() {
   later(10500, () => {
     show("crawl");
     $("crawl").classList.add("play");
+    fadeBeat(introBeat, 3.5); // sfuma mentre il testo comincia a scorrere
   });
 }
 
 function finale() {
+  if ($("finale").classList.contains("visible")) return; // già lì: niente doppioni
   clearTimers();
   run++;
   show("finale");
   $("finale").classList.add("play");
   startHearts();
+  // battito più lento e leggero sotto ai cuori, entra piano mentre il cuore si disegna
+  stopAllBeats(0.6);
+  startBeat({ period: 60 / 56, volume: 0.32, delay: 0.8, fadeIn: 2.5, phase: 0 });
 }
 
 $("crawl-text").addEventListener("animationend", (e) => {

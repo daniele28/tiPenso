@@ -18,5 +18,7 @@ Sito statico di una pagina: un grande bottone al centro avvia un testo che scorr
 ## Stato attuale (aggiornare a fine lavoro)
 
 - Dicembre 2026: dopo app Flutter e PWA con Supabase (nella storia git), resta solo il sito in `docs/`.
-- Provato nel browser in formato telefono, nessun errore. **Non provato su iPhone vero.**
+- Battito del cuore con Web Audio API (nessun file): 70 bpm da quando si preme il bottone, sfuma all'inizio dello scorrimento, 56 bpm leggero nel finale. Velocità: `--beat` in style.css e `BEAT` in script.js, da tenere uguali.
+- Il finale parte quando il fondo del testo scende sotto il 17% dell'altezza (`checkCrawlEnd()`), circa 25 s dopo l'inizio dello scorrimento su telefono.
+- Verificato da web-dev e tester in Chrome headless (375x812 e 1280x800), console pulita. **Non provato su iPhone vero:** suono col silenzioso attivo (sbloccato solo da iOS 17), volume dalle casse, ripresa dopo blocco schermo.
 - Online dal 3 dicembre 2026: repo pubblico, Pages "Deploy from a branch" (build_type legacy) su `main` / `/docs`.

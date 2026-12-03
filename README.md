@@ -1,7 +1,8 @@
 # tiPenso 💌
 
 Un sito di una pagina: un grande bottone al centro avvia un messaggio che scorre nello spazio
-e finisce con un'animazione di cuori al neon.
+e finisce con un'animazione di cuori al neon. Si sente un battito del cuore, generato dal
+browser con la Web Audio API (nessun file audio): pieno all'inizio, più leggero nel finale.
 
 Il sito è nella cartella `docs/` (HTML, CSS e JavaScript puri) ed è servito da GitHub Pages:
 
@@ -21,5 +22,6 @@ Dopo un minuto il sito è online. Ogni push su `main` lo aggiorna da solo.
 - Messaggio che scorre: `docs/index.html`, sezione "Il testo che scorre".
 - Frase finale: `docs/index.html`, sezione "Il finale al neon".
 - Se il testo diventa molto più lungo, alza `--crawl-duration` in `docs/style.css`.
+- Velocità del battito: `--beat` in `docs/style.css` e `BEAT` in `docs/script.js` (vanno tenuti uguali).
 
 Per vederlo sul PC basta aprire `docs/index.html` nel browser.

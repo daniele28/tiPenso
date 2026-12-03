@@ -4,6 +4,7 @@
   --pink: #ff2d95;
   --pink-glow: #ff4fb0;
   --crawl-duration: 46s;
+  --beat: 0.857s; /* 70 battiti al minuto, uguale al suono in script.js */
   color-scheme: dark;
 }
 
@@ -55,7 +56,7 @@ button { font: inherit; cursor: pointer; }
     0 0 40px var(--pink),
     0 0 90px #ff2d9566,
     inset 0 0 30px #ff2d9555;
-  animation: pulse 1.6s ease-in-out infinite;
+  animation: pulse var(--beat) ease-in-out infinite;
   transition: transform 0.15s ease;
 }
 #go:hover { transform: scale(1.04); }
@@ -67,7 +68,7 @@ button { font: inherit; cursor: pointer; }
   line-height: 1;
   color: var(--pink);
   text-shadow: 0 0 10px var(--pink), 0 0 30px var(--pink), 0 0 60px var(--pink-glow);
-  animation: beat 1.6s ease-in-out infinite;
+  animation: beat var(--beat) ease-in-out infinite;
 }
 .go-label {
   font-size: clamp(20px, 6vw, 28px);
