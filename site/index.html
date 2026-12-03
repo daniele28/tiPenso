@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="robots" content="noindex" />
+  <title>Ti penso 💌</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%96%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="stars" aria-hidden="true"></canvas>
+  <canvas id="hearts" aria-hidden="true"></canvas>
+
+  <!-- 1. Il bottone -->
+  <section id="start" class="scene visible">
+    <button id="go" type="button" aria-label="Apri il messaggio">
+      <span class="go-heart" aria-hidden="true">❤</span>
+      <span class="go-label">Premi qui</span>
+    </button>
+    <p class="hint">alza il volume del cuore</p>
+  </section>
+
+  <!-- 2. L'introduzione -->
+  <section id="intro" class="scene" aria-hidden="true">
+    <p>Poco tempo fa, in una città<br />non troppo lontana…</p>
+  </section>
+
+  <!-- 3. Il titolo che si allontana -->
+  <section id="title" class="scene" aria-hidden="true">
+    <h1>TI<br />PENSO</h1>
+  </section>
+
+  <!-- 4. Il testo che scorre -->
+  <section id="crawl" class="scene">
+    <div class="fade"></div>
+    <div class="perspective">
+      <div class="crawl-text" id="crawl-text">
+        <p class="episode">Episodio I</p>
+        <h2>IERI</h2>
+        <p>È un periodo di grande felicità. Dopo una giornata passata insieme, un cuore ribelle non riesce più a smettere di sorridere.</p>
+        <p>Ieri sono stato veramente bene con te. Ogni risata, ogni sguardo, ogni minuto è diventato un ricordo che porto con me ovunque vada.</p>
+        <p>Ora una sola missione guida tutti i miei pensieri: passare altro tempo con te. E non vedo l'ora che cominci il prossimo capitolo…</p>
+      </div>
+    </div>
+    <button id="skip" type="button">Salta ›</button>
+  </section>
+
+  <!-- 5. Il finale al neon -->
+  <section id="finale" class="scene">
+    <svg class="neon-heart" viewBox="0 0 200 180" aria-hidden="true">
+      <path id="heart-path" d="M100 168 C 40 120, 6 88, 6 52 C 6 24, 28 6, 54 6 C 74 6, 90 18, 100 34 C 110 18, 126 6, 146 6 C 172 6, 194 24, 194 52 C 194 88, 160 120, 100 168 Z" />
+    </svg>
+    <p class="neon-text">Non vedo l'ora<br />di rivederti</p>
+    <button id="again" type="button">Rivedi ↺</button>
+  </section>
+
+  <script src="script.js"></script>
+</body>
+</html>

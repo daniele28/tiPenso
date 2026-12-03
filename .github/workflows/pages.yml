@@ -1,88 +1,84 @@
-# Pubblica la web app (web/) su GitHub Pages a ogni push su main che tocca web/,
-# oppure a mano (Actions > Pubblica web app > Run workflow).
-# Solo action ufficiali GitHub.
+# Pubblica il sito (cartella site/) a ogni push su main che la tocca, oppure a mano
+# (Actions > Pubblica sito > Run workflow). Niente build: sono file statici.
 #
-# Configurazione del repo:
-# - Settings > Pages > Build and deployment > Source: "GitHub Actions"
-# - Settings > Secrets and variables > Actions > Variables (valori pubblici, finiscono nell'app):
-#     VITE_SUPABASE_URL              https://<ref>.supabase.co
-#     VITE_SUPABASE_PUBLISHABLE_KEY  publishable key (o anon key) di Supabase
-#     VITE_VAPID_PUBLIC_KEY          chiave VAPID pubblica (npm run vapid)
-# Finché le variabili mancano il workflow non pubblica e lo segnala con un avviso.
+# Il codice resta in questo repo PRIVATO. Solo i file di site/ vengono copiati nel repo
+# PUBBLICO del sito (variabile SITE_REPO, default daniele28/tiPenso-app), che li serve con
+# GitHub Pages da branch main. Solo action ufficiali GitHub e git/ssh.
+#
+# Configurazione (una volta sola, guida nel README):
+# - repo del sito: Settings > Deploy keys > chiave pubblica con "Allow write access"
+#                  Settings > Pages > Deploy from a branch > main / (root)
+# - questo repo:   Settings > Secrets and variables > Actions
+#     secret   SITE_DEPLOY_KEY  chiave privata SSH della deploy key
+#     variable SITE_REPO        facoltativa, proprietario/nome del repo del sito
 
-name: Pubblica web app
+name: Pubblica sito
 
 on:
   push:
     branches: [main]
     paths:
-      - 'web/**'
+      - 'site/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: site
   cancel-in-progress: false
 
+env:
+  SITE_REPO: ${{ vars.SITE_REPO || 'daniele28/tiPenso-app' }}
+  # Chiave host pubblicata da GitHub (api.github.com/meta): niente ssh-keyscan alla cieca.
+  GITHUB_HOST_KEY: 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl'
+
 jobs:
-  build:
-    name: Build
+  site:
+    name: Pubblicazione
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: web
-    env:
-      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-      VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
-    outputs:
-      ready: ${{ steps.check.outputs.ready }}
+    timeout-minutes: 10
     steps:
-      - name: Controllo delle variabili
-        id: check
-        working-directory: .
+      - name: Controllo della chiave
+        env:
+          SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
         run: |
-          ready=true
-          for name in VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY VITE_VAPID_PUBLIC_KEY; do
-            if [ -z "${!name}" ]; then
-              echo "::warning::Manca la variabile $name (Settings > Secrets and variables > Actions > Variables): non pubblico. Vedi README."
-              ready=false
-            fi
-          done
-          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+          if [ -z "$SITE_DEPLOY_KEY" ]; then
+            echo "::error::Manca il secret SITE_DEPLOY_KEY (Settings > Secrets and variables > Actions > Secrets). Vedi README."
+            exit 1
+          fi
 
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+      - name: Pubblica nel repo del sito
+        env:
+          SITE_DEPLOY_KEY: ${{ secrets.SITE_DEPLOY_KEY }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SITE_DEPLOY_KEY" | tr -d '\r' > ~/.ssh/site_deploy_key
+          printf '%s\n' "$GITHUB_HOST_KEY" > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/site_deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
 
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
+          out="$RUNNER_TEMP/site"
+          cp -r site "$out"
+          touch "$out/.nojekyll" # GitHub Pages serve i file così come sono
+          cd "$out"
+          git init -q -b main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Pubblica tiPenso (${GITHUB_SHA::7})"
+          # Un solo commit, sovrascritto ogni volta: nel repo pubblico c'è solo l'ultima versione.
+          git push --force "git@github.com:${SITE_REPO}.git" main
 
-      - name: Carica il sito
-        if: steps.check.outputs.ready == 'true'
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: web/dist
+          owner="${SITE_REPO%%/*}"
+          name="${SITE_REPO#*/}"
+          url="https://${owner,,}.github.io/${name}/"
+          echo "Pubblicato in $SITE_REPO: $url"
+          echo "### Pubblicato: $url" >> "$GITHUB_STEP_SUMMARY"
 
-  deploy:
-    name: Pubblica
-    needs: build
-    if: needs.build.outputs.ready == 'true'
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Pulizia della chiave
+        if: always()
+        run: rm -f ~/.ssh/site_deploy_key
