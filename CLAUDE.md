@@ -13,10 +13,10 @@ Sito statico di una pagina: un grande bottone al centro avvia un testo che scorr
 - Deve restare semplicissimo e girare solo su GitHub Pages: nessun server, database, workflow o servizio esterno.
 - Stile "fantascienza" ma niente loghi, musiche, font o frasi di film esistenti.
 - Pensato per il telefono (iPhone Safari compreso); rispetta `prefers-reduced-motion`.
-- Il repo va reso pubblico perché Pages funzioni con account gratuito: niente segreti o dati personali nel repo.
+- Il repo è pubblico (necessario per Pages con account gratuito): niente segreti o dati personali nel repo.
 
 ## Stato attuale (aggiornare a fine lavoro)
 
 - Dicembre 2026: dopo app Flutter e PWA con Supabase (nella storia git), resta solo il sito in `docs/`.
 - Provato nel browser in formato telefono, nessun errore. **Non provato su iPhone vero.**
-- **Da fare dall'utente:** rendere pubblico il repo e attivare Pages su `main` / `/docs`.
+- Online dal 3 dicembre 2026: repo pubblico, Pages "Deploy from a branch" (build_type legacy) su `main` / `/docs`.
