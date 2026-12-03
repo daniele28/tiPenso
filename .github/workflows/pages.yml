@@ -1,0 +1,88 @@
+# Pubblica la web app (web/) su GitHub Pages a ogni push su main che tocca web/,
+# oppure a mano (Actions > Pubblica web app > Run workflow).
+# Solo action ufficiali GitHub.
+#
+# Configurazione del repo:
+# - Settings > Pages > Build and deployment > Source: "GitHub Actions"
+# - Settings > Secrets and variables > Actions > Variables (valori pubblici, finiscono nell'app):
+#     VITE_SUPABASE_URL              https://<ref>.supabase.co
+#     VITE_SUPABASE_PUBLISHABLE_KEY  publishable key (o anon key) di Supabase
+#     VITE_VAPID_PUBLIC_KEY          chiave VAPID pubblica (npm run vapid)
+# Finché le variabili mancano il workflow non pubblica e lo segnala con un avviso.
+
+name: Pubblica web app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    env:
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Controllo delle variabili
+        id: check
+        working-directory: .
+        run: |
+          ready=true
+          for name in VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY VITE_VAPID_PUBLIC_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::warning::Manca la variabile $name (Settings > Secrets and variables > Actions > Variables): non pubblico. Vedi README."
+              ready=false
+            fi
+          done
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+      - name: Carica il sito
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: web/dist
+
+  deploy:
+    name: Pubblica
+    needs: build
+    if: needs.build.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

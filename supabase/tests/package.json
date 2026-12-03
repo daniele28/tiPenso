@@ -1,0 +1,11 @@
+{
+  "name": "tipenso-supabase-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "http_ece": "^1.2.0"
+  }
+}

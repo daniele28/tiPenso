@@ -10,9 +10,10 @@ Fonti: [README.md](README.md) (architettura e configurazione).
 
 | Cartella | Cosa |
 | --- | --- |
-| `web/` | **Da creare.** PWA: Vite + TypeScript, supabase-js, Service Worker, Web Push (VAPID). Pubblicata su GitHub Pages da un workflow con sole action ufficiali GitHub |
-| `supabase/migrations/` | Tabelle `couples`, `profiles`, `messages`; RLS; RPC `create_couple`, `join_couple`, `send_message`, `react`, `leave_couple`; trigger e job `pg_cron` che chiamano la funzione `push` |
-| `supabase/functions/push/` | Edge Function Deno: primo invio, reinvii, avviso di reazione. Protetta da `x-push-secret`. **Oggi invia con FCM: va riscritta per Web Push** |
+| `web/` | PWA: Vite + TypeScript, supabase-js (`src/main.ts` schermate, `src/push.ts` iscrizione, `src/logic.ts` logica testata), `public/sw.js`, manifest e icone. Pubblicata su GitHub Pages da `.github/workflows/pages.yml` (sole action ufficiali GitHub) |
+| `supabase/migrations/` | Tabelle `couples`, `profiles`, `messages`; RLS; RPC `create_couple`, `join_couple`, `send_message`, `react`, `leave_couple`, `save_push_subscription`, `delete_push_subscription`; tabella `push_subscriptions`; trigger e job `pg_cron` che chiamano la funzione `push` |
+| `supabase/functions/push/` | Edge Function Deno: primo invio, reinvii, avviso di reazione. Protetta da `x-push-secret`. `webpush.ts`: cifratura aes128gcm + VAPID con solo WebCrypto |
+| `supabase/tests/` | `npm test` (node --test): Web Push verificata contro `http_ece` |
 | `.claude/agents/` | Team di agenti (vedi sotto) |
 
 ## Concetti chiave
@@ -26,8 +27,9 @@ Fonti: [README.md](README.md) (architettura e configurazione).
 ## Comandi
 
 ```bash
-cd web && npm install && npm run dev        # quando web/ esisterà
+cd web && npm install && npm run dev
 cd web && npm run build && npm test
+cd supabase/tests && npm install && npm test
 npx supabase db push                                # migrazioni
 npx supabase functions deploy push --no-verify-jwt  # funzione push
 ```
@@ -38,8 +40,8 @@ Definiti in `.claude/agents/`: `web-dev` (web/ e pubblicazione), `backend-dev` (
 
 ## Stato attuale (aggiornare a fine lavoro)
 
-- Dicembre 2026: abbandonata l'app Flutter (rimossa dal repo; resta nella storia git, commit `6e8feb0`). Si passa alla PWA.
-- **Da fare:** creare `web/`; riscrivere la funzione `push` e lo schema per Web Push (tabella delle iscrizioni al posto di `profiles.fcm_token`); workflow GitHub Pages.
-- **Non ancora configurati:** progetto Supabase, chiavi VAPID, GitHub Pages. La migrazione iniziale non è mai stata applicata, quindi si può ancora correggere.
-- Installati sul PC: Node 24, Supabase CLI via `npx`, GitHub CLI (`gh`). Firebase CLI e FlutterFire CLI installati ma non più necessari.
-- Repo: `daniele28/tiPenso`, branch `main`.
+- Dicembre 2026: abbandonata l'app Flutter (resta nella storia git, commit `6e8feb0`). PWA scritta in `web/`, funzione `push` convertita a Web Push, workflow GitHub Pages pronto. Build e test passano.
+- **Non ancora configurati:** progetto Supabase, chiavi VAPID, secret e variabili, GitHub Pages. La migrazione iniziale non è mai stata applicata, quindi si può ancora correggere.
+- Repo `daniele28/tiPenso` **privato**: con account GitHub gratuito Pages richiede il repo pubblico (decisione dell'utente).
+- **Mai provata su telefoni veri** né contro un Supabase reale. Reazione direttamente dalla notifica non implementata (iOS non supporta i pulsanti nelle notifiche web).
+- Installati sul PC: Node 24, Supabase CLI via `npx`, GitHub CLI (`gh`, non autenticata). Deno non installato.

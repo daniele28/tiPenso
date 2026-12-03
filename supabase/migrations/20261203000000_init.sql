@@ -18,9 +18,19 @@ create table public.profiles (
   id         uuid primary key references auth.users on delete cascade,
   name       text not null,
   couple_id  uuid references public.couples on delete set null,
-  fcm_token  text,
   created_at timestamptz not null default now()
 );
+
+-- Iscrizioni Web Push: una per ogni browser/telefono in cui l'utente ha attivato le notifiche.
+create table public.push_subscriptions (
+  endpoint   text primary key,
+  user_id    uuid not null references public.profiles on delete cascade,
+  p256dh     text not null,
+  auth       text not null,
+  created_at timestamptz not null default now()
+);
+
+create index push_subscriptions_user_idx on public.push_subscriptions (user_id);
 
 create table public.messages (
   id               uuid primary key default gen_random_uuid(),
@@ -107,6 +117,24 @@ begin
    where id = p_message_id and receiver_id = auth.uid() and reacted_at is null;
 end $$;
 
+-- Salva (o riassegna a me) l'iscrizione Web Push di questo browser.
+create or replace function public.save_push_subscription(p_endpoint text, p_p256dh text, p_auth text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  if p_endpoint !~ '^https://' then raise exception 'endpoint non valido'; end if;
+  insert into push_subscriptions (endpoint, user_id, p256dh, auth)
+  values (p_endpoint, auth.uid(), p_p256dh, p_auth)
+  on conflict (endpoint) do update
+    set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth;
+end $$;
+
+-- Rimuove l'iscrizione di questo browser (notifiche disattivate).
+create or replace function public.delete_push_subscription(p_endpoint text)
+returns void language sql security definer set search_path = public as $$
+  delete from push_subscriptions where endpoint = p_endpoint and user_id = auth.uid();
+$$;
+
 -- Lascia la coppia (per ricollegarsi a qualcun altro).
 create or replace function public.leave_couple()
 returns void language sql security definer set search_path = public as $$
@@ -120,6 +148,9 @@ $$;
 alter table public.couples  enable row level security;
 alter table public.profiles enable row level security;
 alter table public.messages enable row level security;
+alter table public.push_subscriptions enable row level security;
+-- push_subscriptions: nessuna policy, quindi l'app non la legge né la scrive direttamente.
+-- Si passa da save_push_subscription() / delete_push_subscription(); la funzione push usa la service role.
 
 create policy "vedo la mia coppia" on public.couples
   for select using (id = public.my_couple_id());
@@ -137,7 +168,8 @@ create policy "vedo i messaggi della coppia" on public.messages
 -- Niente insert/update diretti: si passa da send_message() e react().
 
 grant execute on function public.create_couple(), public.join_couple(text), public.send_message(text),
-  public.react(uuid, text), public.leave_couple() to authenticated;
+  public.react(uuid, text), public.leave_couple(), public.save_push_subscription(text, text, text),
+  public.delete_push_subscription(text) to authenticated;
 
 alter publication supabase_realtime add table public.messages, public.profiles;
 
@@ -185,3 +217,7 @@ create trigger messages_after_react after update of reacted_at on public.message
 -- Ogni minuto: la funzione rimanda le notifiche dei messaggi ancora senza reazione.
 select cron.schedule('tipenso-resend', '* * * * *',
   $$ select public.call_push('{"type":"resend"}'::jsonb) $$);
+
+-- Le funzioni interne non devono essere chiamabili dall'app (Supabase dà EXECUTE a tutti di default).
+revoke execute on function public.call_push(jsonb), public.on_message_insert(), public.on_message_reacted()
+  from public, anon, authenticated;
