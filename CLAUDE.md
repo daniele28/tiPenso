@@ -5,8 +5,9 @@ Sito statico di una pagina: un grande bottone al centro avvia un testo che scorr
 ## Struttura
 
 - `docs/`: `index.html` (scene), `style.css` (animazioni), `script.js` (canvas di stelle e cuori, sequenza). HTML/CSS/JS puri: niente build, dipendenze o richieste di rete.
+- `docs/ieri/`: copia identica del primo messaggio ("Ieri…"), online su https://daniele28.github.io/tiPenso/ieri/. Ogni pagina nuova è una cartella in `docs/` con percorsi relativi.
 - Pubblicazione: GitHub Pages, "Deploy from a branch" `main` / `/docs` → https://daniele28.github.io/tiPenso/. Nessun workflow.
-- `.claude/agents/`: `web-dev` (docs/), `tester` (prova nel browser, non modifica), `reviewer` (sola lettura). Flusso: sviluppatore → tester → reviewer.
+- Team di agenti come PainProof e drivePezzotto, ridotto al sito statico: organigramma e perimetri in `.claude/team/ORGANIGRAMMA.md`, agenti in `.claude/agents/`. `team-leader` (sessione principale, `claude --agent team-leader`) e `innovatore` alla pari; il leader guida la grafica (`graf-ux`, `graf-visual`) e tre capi: `capo-sito` (`sito-scene`, `sito-effetti`; unico che modifica `docs/`), `capo-qualita` (`tester-blando`, `tester-rigoroso`), `capo-review` (`rev-logica`, `rev-pubblicazione`). Proposte e mockup in `.claude/team/proposte/` e `.claude/team/grafica/` (fuori da `docs/`, così non vanno online). Agent team attivati in `.claude/settings.json`.
 
 ## Regole
 
@@ -21,4 +22,5 @@ Sito statico di una pagina: un grande bottone al centro avvia un testo che scorr
 - Battito del cuore con Web Audio API (nessun file): 70 bpm da quando si preme il bottone, sfuma all'inizio dello scorrimento, 56 bpm leggero nel finale. Velocità: `--beat` in style.css e `BEAT` in script.js, da tenere uguali.
 - Il finale parte quando il fondo del testo scende sotto il 17% dell'altezza (`checkCrawlEnd()`), circa 25 s dopo l'inizio dello scorrimento su telefono.
 - Verificato da web-dev e tester in Chrome headless (375x812 e 1280x800), console pulita. **Non provato su iPhone vero:** suono col silenzioso attivo (sbloccato solo da iOS 17), volume dalle casse, ripresa dopo blocco schermo.
+- 19 dicembre 2026: pagina attuale copiata in `docs/ieri/` per lasciare spazio a una pagina nuova (ancora da fare); team riorganizzato, tolti backend, infra, sicurezza, bug, `graf-dati`, `rev-contratti` e i vecchi `web-dev`/`tester`/`reviewer`.
 - Online dal 3 dicembre 2026: repo pubblico, Pages "Deploy from a branch" (build_type legacy) su `main` / `/docs`.

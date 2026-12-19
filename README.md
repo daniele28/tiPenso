@@ -8,6 +8,8 @@ Il sito è nella cartella `docs/` (HTML, CSS e JavaScript puri) ed è servito da
 
 **https://daniele28.github.io/tiPenso/**
 
+Una copia del primo messaggio resta in `docs/ieri/`: **https://daniele28.github.io/tiPenso/ieri/**
+
 ## Metterlo online (una volta sola)
 
 1. Il repo deve essere **pubblico** (con un account GitHub gratuito Pages non funziona sui repo privati):
