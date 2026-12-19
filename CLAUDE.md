@@ -15,6 +15,8 @@ Sito statico di una pagina: un grande bottone al centro avvia un testo che scorr
 - Stile "fantascienza" ma niente loghi, musiche, font o frasi di film esistenti.
 - Pensato per il telefono (iPhone Safari compreso); rispetta `prefers-reduced-motion`.
 - Il repo è pubblico (necessario per Pages con account gratuito): niente segreti o dati personali nel repo.
+- Le sorprese restano sorprese: in file tracciati e messaggi di commit si descrivono le pagine in modo vago, senza svelare finali o meccaniche. Le bozze in `.claude/team/grafica/` sono in `.gitignore`.
+- Commit: il leader li fa senza chiedere. Push/merge su `main` (pubblica il sito): chiedere sempre.
 
 ## Stato attuale (aggiornare a fine lavoro)
 

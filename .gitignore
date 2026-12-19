@@ -3,3 +3,7 @@
 .idea/
 .DS_Store
 Thumbs.db
+
+# Bozze grafiche locali (non pubbliche)
+.claude/team/grafica/*
+!.claude/team/grafica/.gitkeep
