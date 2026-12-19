@@ -537,7 +537,7 @@
 
     talk(T[2]);
     await sleep(700);
-    var k = calm() ? 4 : (n === 3 ? 10 : 9), from = n === 3 ? 420 : 450, to = n === 3 ? 160 : 180;
+    var k = calm() ? 4 : (n === 3 ? 13 : 12), from = n === 3 ? 200 : 220, to = n === 3 ? 70 : 80;
     var P = [[0, 1], [1, 2], [0, 2]], prev = null, again2 = 0;
     for (var i = 0; i < k; i++) {
       var p;
